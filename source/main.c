@@ -11,6 +11,7 @@
  * environment.
  */
 
+#include "saltynx.h"
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -416,6 +417,8 @@ static void dispatch_rockstar_events(void) {
 }
 
 int main(void) {
+  saltynx_start();
+  atexit(saltynx_stop);
   // run the CPU at full clock for the entire boot; dropped back to normal
   // once the menu has rendered a few frames (see the main loop)
   cpu_boost(1);
