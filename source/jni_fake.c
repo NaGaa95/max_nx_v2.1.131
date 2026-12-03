@@ -223,9 +223,17 @@ static juint call_int(const char *name, va_list va) {
 }
 
 static void *call_object(const char *name, va_list va) {
-  (void)va;
   if (!strcmp(name, "getAppVersion"))
     return jni_make_string("2.1.131");
+  if (!strcmp(name, "getAppLocalValue")) {
+    // the game writes its saves and settings under STORAGE_ROOT (at the SD
+    // card root when empty) and creates every parent folder of it
+    const char *key = obj_str(va_arg(va, void *));
+    if (!strncmp(key, "STORAGE_ROOT", 12)) {
+      debugPrintf("JNI: %s -> %s\n", key, nro_dir());
+      return jni_make_string(nro_dir());
+    }
+  }
   debugPrintf("JNI: CallObjectMethod(%s) -> null\n", name);
   return NULL;
 }

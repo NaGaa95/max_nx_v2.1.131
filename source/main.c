@@ -12,9 +12,11 @@
  */
 
 #include "saltynx.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <dirent.h>
 #include <sys/stat.h>
 #include <switch.h>
 
@@ -26,7 +28,9 @@
 #include "imports.h"
 #include "jni_fake.h"
 #include "movie_player.h"
+#include "nx2_platform.h"
 
+static size_t heap_newlib_size = 0;
 static void *heap_so_base = NULL;
 static size_t heap_so_limit = 0;
 
@@ -54,10 +58,12 @@ void __libnx_initheap(void) {
       diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_HeapAllocFailed));
   }
 
-  // only allocate a fixed amount for the newlib heap
   extern char *fake_heap_start;
   extern char *fake_heap_end;
-  fake_heap_size  = umin(size, MEMORY_MB * 1024 * 1024);
+  // Mesa's GPU memory (the window's buffers included) comes from this heap too:
+  // it gets all but the .so load zone
+  fake_heap_size  = size > (size_t)SO_ZONE_MB * 2 * 1024 * 1024 ? size - (size_t)SO_ZONE_MB * 1024 * 1024 : size / 2;
+  heap_newlib_size = fake_heap_size;
   fake_heap_start = (char *)addr;
   fake_heap_end   = (char *)addr + fake_heap_size;
 
@@ -94,7 +100,48 @@ static void check_data(void) {
   }
 }
 
+// older builds saved at the SD card root: move those saves next to the .nro
+static void move_root_saves(void) {
+  char from[0x200], to[0x200];
+  char *names[256];
+  int count = 0, profiles = 0;
+  struct stat st;
+  if (!nro_dir()[0])
+    return;
+  DIR *dir = opendir("/savegames");
+  if (!dir)
+    return;
+  // list first: renaming while reading a folder can skip entries
+  struct dirent *e;
+  while ((e = readdir(dir)) && count < 256) {
+    const size_t len = strlen(e->d_name);
+    const int profile = !strncmp(e->d_name, "MaxProfile_", 11);
+    if (profile || (len > 4 && !strcmp(e->d_name + len - 4, ".mps"))) {
+      profiles += profile;
+      names[count++] = strdup(e->d_name);
+    }
+  }
+  closedir(dir);
+  for (int i = 0; i < count; ++i) {
+    snprintf(from, sizeof(from), "/savegames/%s", names[i]);
+    snprintf(to, sizeof(to), "savegames/%s", names[i]);
+    // never over a save made by a newer build
+    if (stat(to, &st) < 0)
+      rename(from, to);
+    free(names[i]);
+  }
+  rmdir("/savegames");
+  // a common name: only moved along with Max Payne's profiles
+  if (profiles && stat("settings.bin", &st) < 0)
+    rename("/settings.bin", "settings.bin");
+  debugPrintf("%d saves found at the SD card root\n", count);
+}
+
 static void check_syscalls(void) {
+#ifdef __SWITCH2__
+  if (!nx2CanMapCode())
+    fatal_error("Code mapping is unavailable.\nStart kaiHEN's Homebrew Menu by holding R while launching a game.");
+#else
   if (!envIsSyscallHinted(0x77))
     fatal_error("svcMapProcessCodeMemory is unavailable.");
   if (!envIsSyscallHinted(0x78))
@@ -103,9 +150,15 @@ static void check_syscalls(void) {
     fatal_error("svcSetProcessMemoryPermission is unavailable.");
   if (envGetOwnProcessHandle() == INVALID_HANDLE)
     fatal_error("Own process handle is unavailable.");
+#endif
 }
 
 static void set_screen_size(int w, int h) {
+#ifdef __SWITCH2__
+  if (w <= 0 || h <= 0 || w > NX2_MAX_WIDTH || h > NX2_MAX_HEIGHT) {
+    // auto; 1920x1080 handheld, the TV's resolution docked
+    nx2ModeSize(&screen_width, &screen_height);
+#else
   if (w <= 0 || h <= 0 || w > 1920 || h > 1080) {
     // auto; pick resolution based on docked mode
     if (appletGetOperationMode() == AppletOperationMode_Console) {
@@ -115,6 +168,7 @@ static void set_screen_size(int w, int h) {
       screen_width = 1280;
       screen_height = 720;
     }
+#endif
   } else {
     screen_width = w;
     screen_height = h;
@@ -433,7 +487,7 @@ int main(void) {
   // calculate actual screen size
   set_screen_size(config.screen_width, config.screen_height);
 
-  debugPrintf("heap size = %u KB\n", MEMORY_MB * 1024);
+  debugPrintf("heap size = %u KB\n", (unsigned)(heap_newlib_size / 1024));
   debugPrintf(" lib base = %p\n", heap_so_base);
   debugPrintf("  lib max = %u KB\n", heap_so_limit / 1024);
 
@@ -449,6 +503,7 @@ int main(void) {
 
   // won't save without it
   mkdir("savegames", 0777);
+  move_root_saves();
 
   update_imports();
 

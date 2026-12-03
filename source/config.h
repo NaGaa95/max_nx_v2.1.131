@@ -9,8 +9,8 @@
 #ifndef __CONFIG_H__
 #define __CONFIG_H__
 
-// should be enough for pretend purposes
-#define MEMORY_MB 512
+// the .so load zone; the rest of the heap is the newlib heap (see __libnx_initheap)
+#define SO_ZONE_MB 64
 
 // 2.1.131 ships the game as libGame.so and dynamically links the C++
 // runtime, which we load as a second module

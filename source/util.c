@@ -15,6 +15,7 @@
 
 #include "util.h"
 #include "config.h"
+#include "nx2_platform.h"
 
 #ifdef DEBUG_LOG
 
@@ -65,9 +66,28 @@ int debugPrintf(char *text, ...) {
   return 0;
 }
 
+// the .nro folder (the working directory) without the device name, "" at the
+// SD card root
+const char *nro_dir(void) {
+  static char dir[0x400];
+  if (!dir[0] && getcwd(dir, sizeof(dir))) {
+    char *path = strchr(dir, ':');
+    if (path)
+      memmove(dir, path + 1, strlen(path + 1) + 1);
+    size_t len = strlen(dir);
+    while (len && dir[len - 1] == '/')
+      dir[--len] = '\0';
+  }
+  return dir;
+}
+
 // boost the CPU to 1785MHz while loading
 void cpu_boost(int on) {
+#ifdef __SWITCH2__
+  nx2SetCpuBoost(on);
+#else
   appletSetCpuBoostMode(on ? ApmCpuBoostMode_FastLoad : ApmCpuBoostMode_Normal);
+#endif
 }
 
 int ret0(void) { return 0; }

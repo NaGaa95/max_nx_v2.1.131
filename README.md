@@ -33,9 +33,13 @@ To install:
 3. Extract `lib/arm64-v8a/libGame.so` and `lib/arm64-v8a/libc++_shared.so` from your `.apk` to `/switch/maxpayne/`.
 4. Extract the contents of the `.zip` file from the latest release into `/switch/maxpayne/`. Replace everything.
 
+**Nintendo Switch 2:** use `max_nx2.nro` instead of `max_nx.nro`, in the same folder with the
+same files, and start it from kaiHEN's Homebrew Menu (hold R while launching a game).
+It runs at 1080p in handheld mode and at the TV's resolution, up to 2160p, when docked.
+
 ### Notes
 
-This **will not work** in applet/album mode: even though `MEMORY_MB` can very well be lowered to 232MB in `config.h`, there's still 0MB left after the newlib heap is allocated.
+This **will not work** in applet/album mode: it does not leave enough memory for the game.
 This can probably be fixed later. For now use a game override or NSP hbmenu.
 
 The port has an extra config file, located at `/switch/maxpayne/config.txt`. It is created when you first run the game and allows you to tweak some internal settings.
@@ -67,6 +71,10 @@ source $DEVKITPRO/switchvars.sh
 make
 ```
 
+For the Switch 2 (`max_nx2.nro`), build with `make SWITCH2=1`. It needs the ounce-devkit's libounce
+and libkaihen, and the Switch 2 Mesa SDK (`mesa-26.2.7-switch2-horizon-sdk`) in
+`portlibs/switch2` or given with `SWITCH2_MESA=<path>`.
+
 ### Credits
 
 * TheOfficialFloW for the method and work on the PS Vita port;
@@ -94,3 +102,5 @@ Unless specified otherwise, the source code provided in this repository is licen
 
 FPS and render resolution are published to SaltyNX shared memory for compatible overlays. The port continues normally when SaltyNX is not running. This reports presentation timing and resolution; it does not change the game's frame cap.
 The old wrapper FPS overlay and its `show_fps` setting have been removed. Existing config entries are ignored; use a SaltyNX-compatible overlay to view FPS.
+
+SaltyNX is not available on the Switch 2, so the Switch 2 build does not publish this telemetry.

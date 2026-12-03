@@ -13,6 +13,8 @@
 
 int debugPrintf(char *text, ...);
 
+const char *nro_dir(void);
+
 void cpu_boost(int on);
 
 // loading-screen detection, lives in main.c; called on every buffer swap
