@@ -45,7 +45,7 @@ endif
 TARGET		:=	max_nx
 APP_TITLE	:=	Max Payne
 APP_AUTHOR	:=	naga
-APP_VERSION	:=	1.0.2
+APP_VERSION	:=	1.0.3
 BUILD		:=	build
 SOURCES		:=	source source/hooks
 DATA		:=	data
